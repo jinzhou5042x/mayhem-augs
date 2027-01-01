@@ -12,7 +12,7 @@ If two numbers are close, treat the augments as equal and take the one that fits
 
 ## Get it
 
-**[Download MayhemAugs.exe](https://github.com/jinzhou5042x/mayhem-augs/releases/latest/download/MayhemAugs.exe)** and open it. There is nothing to install. It needs 64-bit Windows 11 and the English League client.
+**[Download MayhemAugs.exe](https://github.com/jinzhou5042x/mayhem-augs/releases/latest/download/MayhemAugs.exe)** and open it. There is nothing to install. It needs 64-bit Windows 11 and the English League client. For anything else, [ask your agent to adapt it](#ask-your-agent-to-adapt-it).
 
 Windows may warn you the first time because the file is not signed. Choose **More info**, then **Run anyway**, or [build it yourself](#build-it-yourself).
 
@@ -53,17 +53,39 @@ It was tested on screenshots from 1024x768 to 3440x1440. Other HUD sizes, and fo
 On a Mac, with a League client in another language, or want it to look different? Copy this into Claude Code, Codex or another coding agent. Change the first line to what you want.
 
 ```text
-I want to use Mayhem Augs on my computer, with my League client in my language.
+I want to use Mayhem Augs on my computer, with my League client in
+my language.
 
-It is a small app that shows a rating from SSS to F above each augment offered in League of Legends ARAM: Mayhem. It was made for 64-bit Windows 11 and the English client, so it may not work on my computer as it is. Download it from https://github.com/jinzhou5042x/mayhem-augs, read README.md, look at which system, screen and client language I have, and adapt it until it runs here. Install what it needs and decide the technical questions yourself. Ask me only what you cannot find out.
+It is a small app that shows a rating from SSS to F above each
+augment offered in League of Legends ARAM: Mayhem. It was made for
+64-bit Windows 11 and the English client, so it may not work on my
+computer as it is. Download it from
+https://github.com/jinzhou5042x/mayhem-augs, read README.md, look
+at which system, screen and client language I have, and adapt it
+until it runs here. Install what it needs and decide the technical
+questions yourself. Ask me only what you cannot find out.
 
-What depends on the system: taking the picture of the screen, reading the augment titles (Windows text recognition, English), the see-through window over the game, and the build. Recognizing the icons, the ratings and the drawing should work anywhere.
+What depends on the system: taking the picture of the screen,
+reading the augment titles (Windows text recognition, English),
+the see-through window over the game, and the build. Recognizing
+the icons, the ratings and the drawing should work anywhere.
 
-My League account must stay safe. The app may only take pictures of the screen and ask Riot's Live Client Data API on this computer. Never read or change the game's memory or files, never hook into the game, never press keys or move the mouse, and never show win rates or tell me which augment to pick. If what I want needs any of that, tell me instead of building it.
+My League account must stay safe. The app may only take pictures
+of the screen and ask Riot's Live Client Data API on this
+computer. Never read or change the game's memory or files, never
+hook into the game, never press keys or move the mouse, and never
+show win rates or tell me which augment to pick. If what I want
+needs any of that, tell me instead of building it.
 
-Draw nothing over the strip of the screen where the app recognizes the augments (STRIP_Y in mayhem/vision.py). Keep "Data: AramMeta" visible beside the ratings and the line about Riot Games in the window.
+Draw nothing over the strip of the screen where the app recognizes
+the augments (STRIP_Y in mayhem/vision.py). Keep "Data: AramMeta"
+visible beside the ratings and the line about Riot Games in the
+window.
 
-The tests use real screenshots, so try your work without starting a game. When it runs, open it for me and tell me in plain words how I start it next time, what you changed and what you could not test.
+The tests use real screenshots, so try your work without starting
+a game. When it runs, open it for me and tell me in plain words
+how I start it next time, what you changed and what you could not
+test.
 ```
 
 ## Build it yourself
