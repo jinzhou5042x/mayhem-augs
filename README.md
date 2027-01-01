@@ -4,7 +4,7 @@
 
 Mayhem Tiers puts a rating on every augment card you are offered in League of Legends ARAM: Mayhem, so you can tell two good looking augments apart before the timer runs out.
 
-![Four augment cards, each with a little monster on the top edge that carries its rating for Nasus, from SSS for Bouncing Bees to D for Titan's Resolve](assets/game.jpg)
+![Three augment cards offered to Nasus in a game. Recursion is S and number 9 of 67, Holy Snowball is E and number 44 of 49, Bread And Butter is S and number 14 of 67](assets/game.jpg)
 
 The letter goes from **SSS** to **F**. The red winner carries the S ratings, the grumpy one A to C, and the squashed one D to F. The number is the exact place among all augments of that rarity on your champion. **Better on** or **Worse on** appears when an augment works out clearly differently on your champion than on most others. That is already part of the rating, so you never have to add it up yourself.
 
@@ -21,6 +21,8 @@ League has to run in Borderless mode, which you find in the game under **Esc**, 
 <img src="assets/window.png" width="380" alt="The Mayhem Tiers window while it waits for a game">
 
 Leave the window open and play. It finds your champion by itself, follows rerolls and gets out of the way once you pick. Close the window to quit.
+
+![The whole screen of a game with the ratings above the augment cards](assets/screen.jpg)
 
 To update, close it and replace the file. To remove it, delete the file and the folder `%LOCALAPPDATA%\MayhemTiers`.
 
@@ -67,6 +69,6 @@ With 64-bit Python 3.12
 
 Cards are offered at fixed levels, so the screen is checked five times a second up to level 3, at levels 6, 7, 10 and 11, and while cards are visible. At other times it is checked every three seconds. If a patch moves the cards, change the numbers at the top of `mayhem/vision.py` and `mayhem/paint.py`.
 
-The screenshot above and the test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT). The lettering is [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), both under the SIL Open Font License.
+The test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT). The lettering is [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), both under the SIL Open Font License.
 
 Mayhem Tiers isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
