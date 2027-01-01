@@ -4,18 +4,19 @@ Catalogue: CommunityDragon (Riot's own game files: names, rarity, icons, the May
 Ratings:   AramMeta aggregates, one conditional request at most every few days.
 
 Tiers rank augments by win rate. Riot forbids displaying augment win rates, so the numbers are
-discarded right after ranking: only the letter is stored or shown.
+discarded right after ranking: only the letter, the rank and the fit arrow are stored or shown.
 """
 from __future__ import annotations
 
 import gzip
 import json
+import statistics
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from .db import Database
+from .db import Database, Rating
 from .vision import Augment, icon_hash
 
 CDRAGON = "https://raw.communitydragon.org/latest/"
@@ -25,7 +26,9 @@ RATINGS_MAX_AGE = 3 * 86400
 RETRY_AFTER = 6 * 3600
 MIN_GAMES = 1000                    # per champion and rarity, before any tier is given
 MIN_AUGMENT_GAMES = 200             # fewer than this and the augment itself stays unrated
-BASIS = "win rate, SSS to F"        # stored with the ratings; a change forces a fresh download
+FIT_MARGIN = 0.015                  # smallest difference that counts as a better or worse fit
+FIT_CHAMPIONS = 20                  # champions needed before "typical" means anything
+BASIS = "win rate, rank and fit"    # stored with the ratings; a change forces a fresh download
 # Cumulative share of the champion's augments of one rarity, best win rate first.
 CUTS = ((0.05, "SSS"), (0.12, "SS"), (0.22, "S"), (0.36, "A"), (0.52, "B"), (0.68, "C"), (0.82, "D"),
         (0.93, "E"), (1.01, "F"))
@@ -41,20 +44,38 @@ def fetch(url: str, headers: dict | None = None):
         return body, res.headers
 
 
-def tiers_from_stats(stats: dict) -> list[tuple[int, int, str]]:
-    """Rank each champion's augments within their rarity by win rate."""
+def ratings_from_stats(stats: dict) -> list[tuple[int, int, Rating]]:
+    """Rank each champion's augments within their rarity by win rate, and mark unusual fits.
+
+    "lift" is the win rate with the augment minus the champion's own average, so it can be
+    compared between champions. An augment fits when its lift here clearly beats its median lift.
+    """
+    stats = {int(c): rarities for c, rarities in stats.items() if c.isdigit()}
+    lifts: dict[int, list[float]] = {}
+    for rarities in stats.values():
+        for entries in rarities.values():
+            for e in entries:
+                if e["g"] >= MIN_AUGMENT_GAMES:
+                    lifts.setdefault(e["id"], []).append(e["lift"])
+    typical = {a: statistics.median(v) for a, v in lifts.items() if len(v) >= FIT_CHAMPIONS}
+
+    def fit(e) -> int:
+        if e["id"] not in typical:
+            return 0
+        gap = e["lift"] - typical[e["id"]]
+        margin = max(FIT_MARGIN, 1 / e["g"] ** 0.5)     # two standard errors of a win rate near 50%
+        return (gap > margin) - (gap < -margin)
+
     rows = []
     for champion, rarities in stats.items():
-        if not champion.isdigit():
-            continue
         for entries in rarities.values():
             if sum(e["g"] for e in entries) < MIN_GAMES:
                 continue
-            ranked = sorted(((e["wr"], e["g"], e["id"]) for e in entries if e["g"] >= MIN_AUGMENT_GAMES),
-                            reverse=True)
-            for rank, (_, _, augment) in enumerate(ranked):
-                share = (rank + 0.5) / len(ranked)
-                rows.append((int(champion), augment, next(t for cut, t in CUTS if share < cut)))
+            ranked = sorted((e for e in entries if e["g"] >= MIN_AUGMENT_GAMES),
+                            key=lambda e: (e["wr"], e["g"]), reverse=True)
+            for i, e in enumerate(ranked):
+                tier = next(t for cut, t in CUTS if (i + 0.5) / len(ranked) < cut)
+                rows.append((champion, e["id"], Rating(tier, i + 1, fit(e))))
     return rows
 
 
@@ -103,7 +124,7 @@ def update_ratings(db: Database, log, force=False) -> None:
             raise
         db.set_meta(ratings_checked=now, ratings_patch=patch)
         return
-    rows = tiers_from_stats(json.loads(body))
+    rows = ratings_from_stats(json.loads(body))
     if len(rows) < 5000 or len({r[0] for r in rows}) < 100:
         raise ValueError("ratings look incomplete")
     db.replace_ratings(rows, ratings_checked=now, ratings_patch=patch,

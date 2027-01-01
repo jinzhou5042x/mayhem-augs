@@ -16,16 +16,19 @@ import mss.exception
 import numpy as np
 
 from . import __version__, live, ocr, win
-from .db import Database
+from .db import Database, Rating
 from .update import update_all
 from .vision import Scanner, strip_rect
 
+LOCK = Path("assets") / "mayhem-tiers.lock"
 ICON = Path(__file__).parents[1] / "assets" / "icon.ico"
 MODE = "KIWI"                                   # Live Client name of ARAM: Mayhem
+FITS = {1: ("▲", "#7ddc6b"), -1: ("▼", "#ff7a3d")}   # suits this champion better / worse than most
+UNRATED = Rating("?", 0, 0)
 COLORS = {"SSS": "#ff4fd8", "SS": "#ff3b4a", "S": "#ff7a3d", "A": "#ffb13d", "B": "#ffe34d", "C": "#7ddc6b",
           "D": "#4dabf7", "E": "#9aa3ad", "F": "#6f7882"}
 KEY = "#010203"                                 # transparent colour
-BADGE_TOP, BADGE_H, BADGE_W = 136, 50, 88       # 1080p units, above the cards (top edge 193)
+BADGE_TOP, BADGE_H, BADGE_W = 136, 50, 140       # 1080p units, above the cards (top edge 193)
 SOURCE_URL = "https://arammeta.com/en/?ref=mayhem-tiers"
 
 
@@ -39,12 +42,14 @@ def scan_interval(level: int, cards_visible: bool) -> float:
 def remove_stale_unpacks(temp: Path, own: Path) -> None:
     """Delete folders a killed copy of this exe left behind. The exe removes its own on a normal exit."""
     for folder in temp.glob("_MEI*"):
-        if folder == own or not (folder / "assets" / "mayhem-tiers.marker").exists():
+        lock = folder / LOCK
+        try:
+            if folder == own or time.time() - folder.stat().st_ctime < 120:     # may still be starting
+                continue
+            lock.rename(lock)                   # Windows refuses this while a running copy holds the file
+        except OSError:                         # not ours, or in use
             continue
-        try:                                    # Windows refuses to rename a folder that is in use
-            shutil.rmtree(folder.rename(folder.with_name(folder.name + ".old")), ignore_errors=True)
-        except OSError:
-            pass
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 class Engine:
@@ -54,11 +59,11 @@ class Engine:
         self.db, self.title, self.fixed = db, title, champion
         self.status = "Starting…"
         self.data_note = ""
-        self.cards: tuple = ()                  # ((screen x, tier), ...)
+        self.cards: tuple = ()                  # ((screen x, Rating), ...)
         self.window = None
         self.champion: tuple[int, str] | None = None
         self.level = 0
-        self.tiers: dict[int, str] = {}
+        self.ratings: dict[int, Rating] = {}
         self.matcher = db.matcher()
         self.updating = threading.Lock()
         self.stop = threading.Event()
@@ -74,7 +79,7 @@ class Engine:
             errors = update_all(self.db, lambda m: setattr(self, "data_note", m), force)
             self.matcher = self.db.matcher()
             if self.champion:
-                self.tiers = self.db.tiers(self.champion[0])
+                self.ratings = self.db.ratings(self.champion[0])
             date = (self.db.meta("ratings_date") or "")[5:16]
             note = f"Ratings from {date}" if date else "No ratings downloaded yet"
             self.data_note = note + (f"  (update failed: {'; '.join(errors)[:90]})" if errors else "")
@@ -102,11 +107,11 @@ class Engine:
             self.champion = None
             return "Champion not recognised yet"
         if found != self.champion:
-            self.tiers = self.db.tiers(found[0])
+            self.ratings = self.db.ratings(found[0])
             self.champion = found
         if win.exclusive_fullscreen():
             return f"{found[1]}: switch League to Borderless to see ratings"
-        return f"Playing {found[1]}" + (f", level {self.level}" if self.level else "") + ("" if self.tiers else " (no ratings)")
+        return f"Playing {found[1]}" + (f", level {self.level}" if self.level else "") + ("" if self.ratings else " (no ratings)")
 
     def _scan_loop(self):
         reader = ocr.create_reader()
@@ -125,9 +130,9 @@ class Engine:
                         found = scanner.scan(np.asarray(shot), w, h)
                     except (mss.exception.ScreenShotError, OSError):
                         found = []
-                    tiers = self.tiers
+                    ratings = self.ratings
                     self.window = window[1]
-                    self.cards = tuple((x + c.x, tiers.get(c.augment.id, "?")) for c in found if c.augment)
+                    self.cards = tuple((x + c.x, ratings.get(c.augment.id, UNRATED)) for c in found if c.augment)
                 else:
                     self.cards = ()
                     if scanner:
@@ -164,7 +169,8 @@ class App:
         link.pack(fill="x", pady=(8, 0))
         link.bind("<Button-1>", lambda e: webbrowser.open(SOURCE_URL))
         tk.Label(root, wraplength=380, justify="left", text=(
-            "Tiers rank augments by win rate on your champion, compared with others of the same rarity.\n"
+            "Tiers rank augments by win rate on your champion, compared with others of the same rarity. "
+            "# is the exact rank. ▲ suits your champion better than most champions, ▼ worse.\n"
             f"v{__version__}. Not endorsed by or affiliated with Riot Games."), **small).pack(fill="x")
 
         self.overlay = top = tk.Toplevel(root, bg=KEY)
@@ -202,12 +208,19 @@ class App:
         c, bw, bh = self.canvas, BADGE_W * s, BADGE_H * s
         c.delete("all")
         self.overlay.geometry(f"{w}x{int(bh) + 2}+{x}+{y + int(BADGE_TOP * s)}")
-        for cx, tier in cards:
-            left = cx - x - bw / 2
+        for cx, rating in cards:
+            left, tier = cx - x - bw / 2, rating.tier
             c.create_rectangle(left, 1, left + bw, bh, fill="#10181d", outline=COLORS.get(tier, "#9aa3ad"),
                                width=max(2, round(3 * s)))
-            c.create_text(cx - x, bh / 2, text=tier, fill=COLORS.get(tier, "#9aa3ad"),
-                          font=("Segoe UI", -int(34 * s), "bold"))
+            c.create_text(left + (bw * 0.34 if rating.rank else bw / 2), bh / 2, text=tier,
+                          fill=COLORS.get(tier, "#9aa3ad"), font=("Segoe UI", -int(34 * s), "bold"))
+            if rating.rank:
+                c.create_text(left + bw * 0.81, bh * (0.72 if rating.fit else 0.5), text=f"#{rating.rank}",
+                              fill="#e8e6e3", font=("Segoe UI", -max(10, int(18 * s)), "bold"))
+            if rating.fit:
+                arrow, colour = FITS[rating.fit]
+                c.create_text(left + bw * 0.81, bh * 0.28, text=arrow, fill=colour,
+                              font=("Segoe UI", -max(10, int(18 * s)), "bold"))
         right = max(cx for cx, _ in cards) - x + bw / 2 + 8 * s
         size = max(10, int(12 * s))
         c.create_rectangle(right, bh - size * 1.7, right + size * 8.2, bh, fill="#10181d", outline="")
@@ -224,6 +237,7 @@ def main():
     args = parser.parse_args()
     win.set_dpi_aware()
     if getattr(sys, "frozen", False):
+        held = open(Path(sys._MEIPASS) / LOCK)  # kept open until exit
         threading.Thread(target=remove_stale_unpacks, daemon=True,
                          args=(Path(tempfile.gettempdir()), Path(sys._MEIPASS))).start()
     engine = Engine(Database(), args.window_title, args.champion)

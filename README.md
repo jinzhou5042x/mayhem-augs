@@ -1,14 +1,16 @@
-<img src="assets/logo.png" width="96" alt="">
+<img src="assets/logo.png" width="160" alt="Mayhem Tiers logo: three augment cards rated D, SSS and A above the word ARAM">
 
 # Mayhem Tiers
 
-A small Windows 11 overlay for **League of Legends ARAM: Mayhem** (English client). When augment cards appear, it shows a colour-coded tier from **SSS to F** for your champion above each card. It detects your champion by itself, follows rerolls and disappears once you pick.
+**Two augments look equally good. Which one is better on *your* champion?**
+
+A small Windows 11 overlay for **League of Legends ARAM: Mayhem** (English client). When augment cards appear, it shows a tier from **SSS to F**, the exact rank, and whether the augment suits your champion better than most, above each card. It detects your champion by itself, follows rerolls and disappears once you pick.
 
 ## Download
 
-**[Download MayhemTiers.exe](https://github.com/jinzhou5042x/Leagues-augments-recommendation/releases/latest/download/MayhemTiers.exe)** (about 55 MB, one file, nothing to install)
+**[Download MayhemTiers.exe](https://github.com/jinzhou5042x/League-augments-recommendation/releases/latest/download/MayhemTiers.exe)** (about 55 MB, one file, nothing to install)
 
-All versions, with SHA-256 checksums, are on the [Releases page](https://github.com/jinzhou5042x/Leagues-augments-recommendation/releases).
+All versions, with SHA-256 checksums, are on the [Releases page](https://github.com/jinzhou5042x/League-augments-recommendation/releases).
 
 - **Requires** 64-bit Windows 11 and the English League client.
 - **SmartScreen** may warn on first run because the exe is not code-signed: choose **More info → Run anyway**, or [build it yourself](#build-from-source).
@@ -28,14 +30,23 @@ Read [Account safety and Riot policy](#account-safety-and-riot-policy) before us
 | **SSS** pink, **SS** red, **S** orange | Top 5%, next 7%, next 10% |
 | **A** amber, **B** yellow, **C** green | Next 14%, next 16%, next 16% |
 | **D** blue, **E** grey, **F** dark grey | Next 14%, next 11%, last 7% |
+| **#8** | Exact rank among your champion's augments of that rarity; #1 is best |
+| **▲** / **▼** | Does clearly better / worse on your champion than on a typical champion |
 | **?** | Recognised, but there is no data for it on your champion |
 | no badge | Not recognised with confidence, or not an augment (Stat Anvil shards, for example) |
+
+### Two similar cards?
+
+1. Compare the **#** numbers. They separate two cards with the same letter.
+2. If the numbers are close, treat the cards as equal and prefer the one with **▲**, or the one that fits your build. Neighbouring ranks are often within the noise of the data.
+
+The arrow and the rank answer different questions. An augment can be strong on everyone (**S**, no arrow), or middling overall yet unusually good on you (**B ▲**). The rank already includes that effect, so a **B ▲** is still a B.
 
 ### What a tier means
 
 A tier ranks augments by **win rate on your champion**, compared with others of the same rarity. Augments with fewer than 200 recorded games on that champion show **?**. Win rate is correlation, not proof: it does not know your build or team.
 
-Riot prohibits *displaying* augment win rates in any app or overlay. The app never shows or stores the numbers, only the letter, but a letter derived from win rate is a grey area that Riot's policy does not address. Ranking by pick rate would be the more cautious choice.
+Riot prohibits *displaying* augment win rates in any app or overlay. The app never shows or stores the numbers, only the letter, rank and arrow, but ratings derived from win rate are a grey area that Riot's policy does not address. Ranking by pick rate would be the more cautious choice.
 
 ## Account safety and Riot policy
 
@@ -49,7 +60,7 @@ What it never does: open the game process, read its memory, inject, hook, send i
 
 Things to know:
 
-- **No third-party tool can promise zero risk.** Riot does not approve screen-reading overlays in general, and its policy does not mention letter tiers; it bans augment *win rates* and apps that *dictate* decisions. This app shows a tier on every card and never tells you which to pick.
+- **No third-party tool can promise zero risk.** Riot does not approve screen-reading overlays in general, and its policy does not mention tiers or ranks; it bans augment *win rates* and apps that *dictate* decisions. This app shows a tier on every card and never tells you which to pick.
 - **This project is not registered with, reviewed or approved by Riot.** Riot's policy asks products that serve players to [register](https://developer.riotgames.com/). Use it at your own risk.
 
 ## Data
@@ -57,7 +68,7 @@ Things to know:
 | Data | Source | Updated |
 | --- | --- | --- |
 | Augment names, icons, Mayhem pool, champions | [CommunityDragon](https://www.communitydragon.org/) (extracted Riot game files) | Checked at start; downloaded when the patch changes |
-| Augment win rate per champion (reduced to letters) | [Data: AramMeta](https://arammeta.com/en/?ref=mayhem-tiers), under its [data-use terms](https://github.com/Lanternko/arammeta#data-use-terms) | One conditional request every 3 days, or soon after a patch |
+| Augment win rate per champion (reduced to tier, rank and arrow) | [Data: AramMeta](https://arammeta.com/en/?ref=mayhem-tiers), under its [data-use terms](https://github.com/Lanternko/arammeta#data-use-terms) | One conditional request every 3 days, or soon after a patch |
 
 - AramMeta's numbers are a sample of games, not Riot's full population, and its JSON is not a guaranteed-stable API. If a download fails or looks incomplete, the previous data stays in use and the status window says so.
 - Its terms forbid republishing the raw tables, so neither this repository nor the exe contains ratings. Each user's copy downloads them.
@@ -109,9 +120,11 @@ Python 3.12, 64-bit:
 | `mayhem/live.py` | Live Client Data API |
 | `mayhem/update.py`, `db.py` | Downloads, tiers, SQLite |
 | `mayhem/win.py`, `app.py` | Window lookup, overlay, UI, scan schedule |
-| `assets/make_icon.py` | Draws the icon and logo |
+| `assets/make_icon.py` | Draws the icon and logo (`uv run assets/make_icon.py`) |
 
 Test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT) and are downloaded, not included here.
+
+The logo is original artwork, lettered in [Lilita One](https://fonts.google.com/specimen/Lilita+One) (SIL Open Font License).
 
 ---
 

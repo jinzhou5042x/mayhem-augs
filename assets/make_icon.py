@@ -1,52 +1,109 @@
-"""Draws assets/icon.ico and logo.png: three tier-coloured chevrons rising inside a gold hexagon."""
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pillow", "shapely"]
+# ///
+"""Draws assets/icon.ico and logo.png: three rated augment cards over the word ARAM.
+
+Run with `uv run assets/make_icon.py`. Original artwork: no Riot Games assets are used.
+The lettering is Lilita One (SIL Open Font License), downloaded when the script runs.
+"""
+import io
 import struct
+import urllib.request
 from pathlib import Path
 
-import cv2
-import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from shapely import affinity
+from shapely.geometry import Polygon, box
 
+FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf"
 SIZES = (16, 24, 32, 48, 64, 128, 256)
-N = 1024                                        # drawn large, then shrunk for smooth edges
+N = 2048                                        # drawn large, then shrunk for smooth edges
+U = N / 100                                     # all coordinates are percentages of the icon
+BLUE, INK, WHITE = "#2D6BFF", "#14172B", "#FFFFFF"
+PRISMATIC = ("#FF5FB4", "#B14CF2", "#5A7BFF", "#27CDE8")
+# border, upper half, lower half
+SILVERBLUE, GOLD = ("#C9F0FF", "#45B8F2", "#1E9BE0"), ("#FFE6A6", "#F4B942", "#E39A1F")
 
 
-def bgra(rgb: str):
-    return (int(rgb[4:6], 16), int(rgb[2:4], 16), int(rgb[0:2], 16), 255)
+def rounded(x0, y0, x1, y1, r):
+    return box(x0, y0, x1, y1).buffer(-r).buffer(r, quad_segs=48)
 
 
-def hexagon(radius: float):
-    angles = np.radians(np.arange(6) * 60 - 90)
-    return np.int32(np.stack([N / 2 + radius * np.cos(angles), N / 2 + radius * np.sin(angles)], 1).round())
+def fill(img, shape, colour):
+    for part in getattr(shape, "geoms", [shape]):
+        if part.geom_type == "Polygon" and not part.is_empty:
+            ImageDraw.Draw(img).polygon([(x * U, y * U) for x, y in part.exterior.coords], fill=colour)
 
 
-def draw(size: int) -> np.ndarray:
-    small = size <= 24                          # fewer, thicker shapes stay readable
-    img = np.zeros((N, N, 4), np.uint8)
-    cv2.fillPoly(img, [hexagon(506)], bgra("e3b55b"))
-    cv2.fillPoly(img, [hexagon(430 if small else 456)], bgra("10181d"))
-    chevrons = (("ff5a5f", 240), ("ffd93d", 480)) if small else \
-               (("ff5a5f", 200), ("ff9f43", 365), ("ffd93d", 530))
-    half, rise, thick = (220, 130, 160) if small else (215, 150, 108)
-    for color, top in chevrons:
-        mid = N // 2
-        cv2.fillPoly(img, [np.int32([(mid, top), (mid + half, top + rise), (mid + half, top + rise + thick),
-                                     (mid, top + thick), (mid - half, top + rise + thick),
-                                     (mid - half, top + rise)])], bgra(color))
-    alpha = img[..., 3:] / 255.0                # premultiply so edges do not darken
-    out = cv2.resize(np.dstack([img[..., :3] * alpha, alpha * 255]), (size, size), interpolation=cv2.INTER_AREA)
-    a = out[..., 3:]
-    out[..., :3] = np.divide(out[..., :3] * 255, a, out=np.zeros_like(out[..., :3]), where=a > 0)
-    return out.round().clip(0, 255).astype(np.uint8)
+def card(img, x, y, angle, w, h, colours, outline=2.4):
+    def turned(shape):
+        return affinity.rotate(shape, angle, origin=(x, y))
+
+    def frame(grow):
+        return turned(rounded(x - w - grow, y - h - grow, x + w + grow, y + h + grow, 4.5 + max(grow, -2)))
+
+    inner = frame(-2.6)
+    fill(img, frame(outline), INK)
+    if colours is PRISMATIC:
+        fill(img, frame(0), "#FFD0F7")
+        fill(img, inner, PRISMATIC[0])
+        for n in (1, 2, 3):                     # each band covers everything below its slanted top
+            top = y - h + n * h / 2
+            fill(img, inner.intersection(turned(Polygon(
+                [(x - 50, top + 13), (x + 50, top - 13), (x + 50, y + 90), (x - 50, y + 90)]))), PRISMATIC[n])
+    else:
+        border, upper, lower = colours
+        fill(img, frame(0), border)
+        fill(img, inner, lower)
+        fill(img, inner.intersection(turned(Polygon(
+            [(x - w, y - h), (x + w, y - h), (x + w, y - h * .25), (x - w, y + h * .35)]))), upper)
+
+
+def text(img, font_file, words, x, y, size, angle=0.0, colour=WHITE, outline=2.0):
+    layer = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    font = ImageFont.truetype(io.BytesIO(font_file), int(size * U))
+    left, top, right, bottom = font.getbbox(words)
+    at = (x * U - (left + right) / 2, y * U - (top + bottom) / 2)
+    ImageDraw.Draw(layer).text(at, words, font=font, fill=colour, stroke_width=round(outline * U), stroke_fill=INK)
+    img.alpha_composite(layer.rotate(angle, Image.Resampling.BICUBIC, center=(x * U, y * U)))
+
+
+def draw(size: int, font_file: bytes) -> Image.Image:
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    fill(img, rounded(0, 0, 100, 100, 23), BLUE)
+    if size <= 32:                              # lettering is unreadable here, so only the cards
+        card(img, 25, 54, -11, 15, 26, SILVERBLUE, 3.5)
+        card(img, 75, 54, 11, 15, 26, GOLD, 3.5)
+        card(img, 50, 49, 0, 19, 34, PRISMATIC, 3.5)
+    else:
+        card(img, 23.5, 42.5, -12, 15, 22, SILVERBLUE)
+        card(img, 76.5, 42.5, 12, 15, 22, GOLD)
+        card(img, 50, 35, 0, 20, 26, PRISMATIC)
+        text(img, font_file, "D", 18, 46, 21, 12, outline=1.7)
+        text(img, font_file, "A", 82, 46, 21, -12, outline=1.7)
+        text(img, font_file, "SSS", 50, 30, 22, colour="#FFF3B0", outline=1.9)
+        text(img, font_file, "ARAM", 50, 77, 29, outline=2.8)
+    return img.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def png(img) -> bytes:
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()
 
 
 def main():
-    images = [cv2.imencode(".png", draw(s))[1].tobytes() for s in SIZES]
+    font_file = urllib.request.urlopen(FONT_URL, timeout=30).read()
+    images = [png(draw(s, font_file)) for s in SIZES]
     offset = 6 + 16 * len(images)
     head = struct.pack("<HHH", 0, 1, len(images))
-    for size, png in zip(SIZES, images):
-        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
-        offset += len(png)
-    Path(__file__).with_name("icon.ico").write_bytes(head + b"".join(images))
-    Path(__file__).with_name("logo.png").write_bytes(images[-1])
+    for size, data in zip(SIZES, images):
+        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+    here = Path(__file__).parent
+    (here / "icon.ico").write_bytes(head + b"".join(images))
+    (here / "logo.png").write_bytes(png(draw(512, font_file)))
 
 
 if __name__ == "__main__":

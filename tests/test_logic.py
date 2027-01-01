@@ -1,31 +1,34 @@
+import time
+
 import numpy as np
 import pytest
 
 from mayhem import live, update
-from mayhem.app import remove_stale_unpacks, scan_interval
-from mayhem.db import Database
+from mayhem.app import LOCK, remove_stale_unpacks, scan_interval
+from mayhem.db import Database, Rating
 from mayhem.vision import Augment, Matcher
 
 
 def entries(n, games=1000):
-    return [dict(id=i, g=games, pick=i / 100, wr=0.6 - i / 100) for i in range(n)]
+    return [dict(id=i, g=games, pick=i / 100, wr=0.6 - i / 100, lift=0.1 - i / 100) for i in range(n)]
 
 
 def test_tiers_rank_by_win_rate():
-    rows = update.tiers_from_stats({"103": {"kGold": entries(20) + [dict(id=99, g=50, pick=1, wr=0.9)]}})
-    tiers = {a: t for _, a, t in rows}
+    rows = update.ratings_from_stats({"103": {"kGold": entries(20) + [dict(id=99, g=50, pick=1, wr=0.9, lift=0.4)]}})
+    tiers = {a: r.tier for _, a, r in rows}
+    assert [r.rank for *_, r in rows] == list(range(1, 21)) and not any(r.fit for *_, r in rows)
     assert " ".join(tiers[i] for i in range(20)) == "SSS SS S S A A A B B B C C C C D D E E E F"
     assert 99 not in tiers                          # too few games
 
 
 def test_ratings_from_an_older_basis_are_dropped(tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
-    db.replace_ratings([(1, 2, "S")], ratings_etag="old", ratings_checked=9e12)
+    db.replace_ratings([(1, 2, Rating("S", 3, 1))], ratings_etag="old", ratings_checked=9e12)
     sent = []
     monkeypatch.setattr(update, "fetch", lambda url, headers=None: sent.append(headers) or (b"{}", {}))
     with pytest.raises(ValueError):
         update.update_ratings(db, lambda m: None)
-    assert sent == [None] and db.tiers(1) == {}
+    assert sent == [None] and db.ratings(1) == {}
 
 
 @pytest.mark.parametrize("level,cards,want", [
@@ -35,17 +38,34 @@ def test_scan_interval(level, cards, want):
     assert scan_interval(level, cards) == want
 
 
-def test_only_our_stale_unpack_folders_are_removed(tmp_path):
-    for name in ("_MEI1", "_MEI2", "_MEI3"):
-        (tmp_path / name / "assets").mkdir(parents=True)
-    for name in ("_MEI1", "_MEI2"):
-        (tmp_path / name / "assets" / "mayhem-tiers.marker").touch()
-    remove_stale_unpacks(tmp_path, tmp_path / "_MEI2")
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["_MEI2", "_MEI3"]
+def test_only_our_dead_unpack_folders_are_removed(tmp_path, monkeypatch):
+    for name in ("dead", "own", "running", "other"):
+        (tmp_path / f"_MEI{name}" / "assets").mkdir(parents=True)
+        if name != "other":
+            (tmp_path / f"_MEI{name}" / LOCK).touch()
+    left = lambda: sorted(p.name[4:] for p in tmp_path.iterdir())
+    with open(tmp_path / "_MEIrunning" / LOCK):
+        remove_stale_unpacks(tmp_path, tmp_path / "_MEIown")
+        assert left() == ["dead", "other", "own", "running"]    # too new: may still be starting
+        now = time.time()
+        monkeypatch.setattr(time, "time", lambda: now + 600)
+        remove_stale_unpacks(tmp_path, tmp_path / "_MEIown")
+        assert left() == ["other", "own", "running"]
+
+
+def test_fit_compares_with_other_champions():
+    def stats(lift, games=10000):
+        return {"kGold": [dict(id=7, g=games, wr=0.5 + lift, lift=lift)]}
+    others = {str(i): stats(0.01) for i in range(100, 125)}
+    rows = update.ratings_from_stats({**others, "1": stats(0.05), "2": stats(-0.03), "3": stats(0.02),
+                                      "4": stats(0.05, games=1000)})
+    fit = {c: r.fit for c, _, r in rows}
+    assert [fit[c] for c in (1, 2, 3, 4, 100)] == [1, -1, 0, 1, 0]
+    assert all(r.fit == 0 for *_, r in update.ratings_from_stats({"1": stats(0.05), "2": stats(-0.03)}))
 
 
 def test_small_samples_are_unrated():
-    assert update.tiers_from_stats({"1": {"kGold": entries(20, games=5)}}) == []
+    assert update.ratings_from_stats({"1": {"kGold": entries(20, games=5)}}) == []
 
 
 def test_own_player_ignores_others():
@@ -75,7 +95,7 @@ def test_identify(matcher, icon, title, want):
 
 def test_failed_update_keeps_old_data(tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
-    db.replace_ratings([(1, 2, "S")], ratings_basis=update.BASIS)
+    db.replace_ratings([(1, 2, Rating("S", 3, 1))], ratings_basis=update.BASIS)
     monkeypatch.setattr(update, "fetch", lambda *a, **k: (b"{}", {}))
     assert len(update.update_all(db, force=True)) == 2
-    assert db.tiers(1) == {2: "S"}
+    assert db.ratings(1) == {2: Rating("S", 3, 1)}

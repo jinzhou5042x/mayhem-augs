@@ -1,6 +1,6 @@
 from PyInstaller.utils.hooks import collect_submodules
 
-a = Analysis(["main.py"], datas=[("assets/icon.ico", "assets"), ("assets/mayhem-tiers.marker", "assets")],
+a = Analysis(["main.py"], datas=[("assets/icon.ico", "assets"), ("assets/mayhem-tiers.lock", "assets")],
              hiddenimports=collect_submodules("winrt"), excludes=["pytest", "setuptools"])
 # OpenCV's video codecs and cascade files are never used.
 a.binaries = [b for b in a.binaries if "videoio_ffmpeg" not in b[0]]
