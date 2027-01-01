@@ -18,7 +18,7 @@ Windows may warn you the first time because the file is not signed. Choose **Mor
 
 League has to run in Borderless mode, which you find in the game under **Esc**, **Video**, **Window Mode**. Mayhem Tiers reminds you if it does not.
 
-![The Mayhem Tiers window while it waits for a game](assets/window.png)
+<img src="assets/window.png" width="380" alt="The Mayhem Tiers window while it waits for a game">
 
 Leave the window open and play. It finds your champion by itself, follows rerolls and gets out of the way once you pick. Close the window to quit.
 
