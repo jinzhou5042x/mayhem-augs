@@ -176,7 +176,7 @@ class App:
         root.title(f"Mayhem Tiers {__version__}")
         root.iconbitmap(default=str(ICON))
         root.resizable(False, False)
-        self.view = tk.Label(root, bd=0, highlightthickness=0, bg=paint.BLUE)
+        self.view = tk.Label(root, bd=0, highlightthickness=0, bg=paint.WHITE)
         self.view.pack()
         self.controls = ((paint.SHOW, self.toggle), (paint.UPDATE, self.update),
                          (paint.SOURCE, lambda: webbrowser.open(SOURCE_URL)))
@@ -193,7 +193,7 @@ class App:
             root.geometry(f"+{place[0]}+{place[1]}")
         self.overlay = win.Overlay()
         self.tick()
-        win.colour_title_bar(root, paint.BLUE, paint.WHITE)
+        win.colour_title_bar(root, paint.WHITE, paint.DARK)
         root.deiconify()
 
     def at(self, event) -> int | None:
@@ -242,11 +242,14 @@ class App:
     def paint(self):
         e = self.engine
         title, note = e.message()
-        faces = 0 if self.hidden else 9 if e.date else int((e.progress or 0) * 9)
-        update = "Updating" if e.busy else "Try again" if e.errors else "Up to date" if time.time() < e.checked + 3 else "Update"
+        loading = e.busy and not e.date
+        share = e.progress or 0
+        count = 3 if self.hidden or not loading else int(share * 3)
+        update = (f"Updating {share:.0%}" if loading else "Updating" if e.busy else "Try again" if e.errors
+                  else "Up to date" if time.time() < e.checked + 3 else "Update")
         source = "Ratings by AramMeta" + (f", {e.date}" if e.date else "")
         self.scale = win.scale(self.root)
-        want = (self.scale, title, note, faces, "Show in game" if self.hidden else "Hide in game", update, source, self.ring)
+        want = (self.scale, title, note, count, self.hidden, "Show in game" if self.hidden else "Hide in game", update, source, self.ring)
         if want != self.painted:
             self.painted = want
             self.picture = ImageTk.PhotoImage(paint.window(*want))

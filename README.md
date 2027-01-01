@@ -1,12 +1,12 @@
-<img src="assets/logo.png" width="120" alt="Mayhem Tiers logo with three cards rated D, SSS and A above the word ARAM">
+<img src="assets/logo.png" width="140" alt="Mayhem Tiers logo, three little monsters piled up after a brawl with the winner on top">
 
 # Mayhem Tiers
 
 Mayhem Tiers puts a rating on every augment card you are offered in League of Legends ARAM: Mayhem, so you can tell two good looking augments apart before the timer runs out.
 
-![Four augment cards, each with its rating for Nasus on the top edge, from SSS for Bouncing Bees to D for Titan's Resolve](assets/game.jpg)
+![Four augment cards, each with a little monster on the top edge that carries its rating for Nasus, from SSS for Bouncing Bees to D for Titan's Resolve](assets/game.jpg)
 
-The letter goes from **SSS** to **F**. The number is the exact place among all augments of that rarity on your champion. **Better on** or **Worse on** appears when an augment works out clearly differently on your champion than on most others. That is already part of the rating, so you never have to add it up yourself.
+The letter goes from **SSS** to **F**. The red winner carries the S ratings, the grumpy one A to C, and the squashed one D to F. The number is the exact place among all augments of that rarity on your champion. **Better on** or **Worse on** appears when an augment works out clearly differently on your champion than on most others. That is already part of the rating, so you never have to add it up yourself.
 
 If two numbers are close, treat the augments as equal and take the one that fits your build.
 
@@ -40,7 +40,7 @@ Win rates come from [AramMeta](https://arammeta.com/en/?ref=mayhem-tiers) under 
 
 Augments are ranked by win rate against others of the same rarity on the same champion. The top 5% are SSS, and the next steps end at 12% (SS), 22% (S), 36% (A), 52% (B), 68% (C), 82% (D) and 93% (E). With fewer than 200 games on your champion an augment shows **No rating**. A win rate does not know your build or your team.
 
-## When a card has no rating card
+## When a card has no rating
 
 Nothing is shown when the app is not sure which augment it sees, or when the card is not an augment, such as a Stat Anvil shard. Offers after level 12 can take up to three seconds. The English text recognition of Windows is needed for augments that share an icon.
 
@@ -61,9 +61,9 @@ With 64-bit Python 3.12
 | `mayhem/vision.py`, `ocr.py` | Finds the cards, compares the icons and confirms with the title |
 | `mayhem/live.py` | Asks the running game for champion and level |
 | `mayhem/update.py`, `db.py` | Downloads, ranks and stores the ratings |
-| `mayhem/paint.py` | Draws the rating cards and the window |
+| `mayhem/paint.py` | Draws the ratings and the window |
 | `mayhem/app.py`, `win.py` | Window, overlay and timing |
-| `assets/make_icon.py` | Draws the logo from the same cards |
+| `assets/draw.py` | Turns the drawings into the icon and the pictures, see the first lines of the file |
 
 Cards are offered at fixed levels, so the screen is checked five times a second up to level 3, at levels 6, 7, 10 and 11, and while cards are visible. At other times it is checked every three seconds. If a patch moves the cards, change the numbers at the top of `mayhem/vision.py` and `mayhem/paint.py`.
 
