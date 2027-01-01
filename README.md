@@ -38,15 +38,15 @@ Riot does not allow apps to show augment win rates or to decide for the player. 
 
 ## Where the ratings come from
 
-Win rates come from [AramMeta](https://arammeta.com/en/?ref=mayhem-augs) under its [terms of use](https://github.com/Lanternko/arammeta#data-use-terms). Augment names and icons come from [CommunityDragon](https://www.communitydragon.org/). Your copy downloads both on its first start and looks for newer ratings every three days when you open it.
+Win rates come from [AramMeta](https://arammeta.com/en/?ref=mayhem-augs) under its [terms of use](https://github.com/Lanternko/arammeta#data-use-terms). Augment names and icons come from [CommunityDragon](https://www.communitydragon.org/). Your copy downloads both on its first start and looks for a new patch every six hours and for newer ratings every three days, for as long as it is open. If that fails it tries again after ten minutes and keeps the ratings it has.
 
-Augments are ranked by win rate against others of the same rarity on the same champion. The top 5% are SSS, and the next steps end at 12% (SS), 22% (S), 36% (A), 52% (B), 68% (C), 82% (D) and 93% (E). With fewer than 200 games on your champion an augment shows **No rating**. A win rate does not know your build or your team.
+Augments are ranked by win rate against others of the same rarity on the same champion. The top 5% are SSS, and the next steps end at 12% (SS), 22% (S), 36% (A), 52% (B), 68% (C), 82% (D) and 93% (E). With fewer than 200 games on your champion, or none published by AramMeta because hardly anybody takes it there, an augment shows **No rating**. A win rate does not know your build or your team.
 
 ## When a card has no rating
 
 Nothing is shown when the app is not sure which augment it sees, or when the card is not an augment, such as a Stat Anvil shard. Offers after level 12 can take up to three seconds. The English text recognition of Windows is needed for augments that share an icon.
 
-It was tested on screenshots from 1024x768 to 3440x1440. Other HUD sizes, and four cards on narrow screens, are untested.
+It was tested in a real game at 2560x1440 and on screenshots from 1024x768 to 3440x1440. Other HUD sizes, and four cards on narrow screens, are untested.
 
 ## Ask your agent to adapt it
 

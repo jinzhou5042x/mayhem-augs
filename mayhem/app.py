@@ -25,6 +25,7 @@ from .vision import Scanner, strip_rect
 LOCK = Path("assets") / "mayhem-augs.lock"
 ICON = Path(__file__).parents[1] / "assets" / "icon.ico"
 MODE = "KIWI"                                   # Live Client name of ARAM: Mayhem
+UPDATE_EVERY, RETRY_EVERY = 6 * 3600, 600       # seconds; most checks only ask whether there is a new patch
 UNRATED = Rating("?", 0, 0, 0)
 SOURCE_URL = "https://arammeta.com/en/?ref=mayhem-augs"
 
@@ -59,6 +60,7 @@ class Engine:
         self.progress: float | None = None      # share of the first download, while it runs
         self.errors: list[str] = []
         self.checked = 0.0                      # when an update asked for by the user succeeded
+        self.next_update = float("inf")         # set when an update ends
         self.date = self._date()
         self.reads_titles = True
         self.cards: tuple = ()                  # ((screen x, Rating), ...)
@@ -94,7 +96,8 @@ class Engine:
             return
         self.busy = True
         try:
-            self.errors = []
+            if force:
+                self.errors = []
             self.errors = update_all(self.db, lambda share: setattr(self, "progress", share), force)
             self.matcher = self.db.matcher()
             if self.champion:
@@ -103,12 +106,16 @@ class Engine:
             if force and not self.errors:
                 self.checked = time.time()
         finally:
+            self.next_update = time.time() + (RETRY_EVERY if self.errors else UPDATE_EVERY)
             self.progress, self.busy = None, False
             self.updating.release()
 
     def _live_loop(self):
         while True:
             self.state = self._poll()
+            if time.time() > self.next_update and not self.cards:
+                self.next_update = float("inf")
+                threading.Thread(target=self.update, daemon=True).start()
             if self.stop.wait(2):
                 return
 

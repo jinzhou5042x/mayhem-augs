@@ -4,7 +4,7 @@ Catalogue: CommunityDragon (Riot's own game files: names, rarity, icons, the May
 Ratings:   AramMeta aggregates, one conditional request at most every few days.
 
 Tiers rank augments by win rate. Riot forbids displaying augment win rates, so the numbers are
-discarded right after ranking: only the letter, the rank and the fit arrow are stored or shown.
+discarded right after ranking: only the letter, the rank and the fit are stored or shown.
 """
 from __future__ import annotations
 

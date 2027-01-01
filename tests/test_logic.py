@@ -4,7 +4,7 @@ import urllib.error
 import numpy as np
 import pytest
 
-from mayhem import live, paint, update
+from mayhem import app, live, paint, update
 from mayhem.app import LOCK, remove_stale_unpacks, scan_interval
 from mayhem.db import Database, Rating
 from mayhem.vision import Augment, Matcher, strip_rect
@@ -83,6 +83,21 @@ def test_settings_survive_the_new_name(tmp_path, monkeypatch):
     Database(tmp_path / "MayhemTiers" / "data.db").set_meta(hidden=1)
     assert Database().meta("hidden") == "1" and not (tmp_path / "MayhemTiers").exists()
     assert Database().meta("hidden") == "1"
+
+
+def test_an_open_window_keeps_updating_and_retries(tmp_path, monkeypatch):
+    results = [["No connection to arammeta.com."], [], []]
+    calls = []
+    monkeypatch.setattr(app, "update_all", lambda *args: calls.append(1) or results.pop(0))
+    monkeypatch.setattr(app, "RETRY_EVERY", 0)
+    engine = app.Engine(Database(tmp_path / "t.db"), "no such window", None)
+    monkeypatch.setattr(engine, "_poll", lambda: ("Waiting for a game", ""))
+    monkeypatch.setattr(engine.stop, "wait", lambda seconds: time.sleep(0.05) or len(calls) > 1 and not engine.busy)
+    engine.update()
+    assert engine.errors
+    engine._live_loop()
+    assert len(calls) == 2 and not engine.errors
+    assert engine.next_update > time.time() + 5 * 3600
 
 
 def test_small_samples_are_unrated():
