@@ -109,6 +109,6 @@ With 64-bit Python 3.12
 
 Cards are offered at fixed levels, so the screen is checked five times a second up to level 3, at levels 6, 7, 10 and 11, and while cards are visible. At other times it is checked every three seconds. If a patch moves the cards, change the numbers at the top of `mayhem/vision.py` and `mayhem/paint.py`.
 
-The test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT). The lettering is [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), both under the SIL Open Font License.
+Mayhem Augs is free to use, change and share under the [MIT License](LICENSE). The test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT). The lettering is [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), both under the SIL Open Font License.
 
 Mayhem Augs isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
