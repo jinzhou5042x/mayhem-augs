@@ -22,11 +22,11 @@ from .db import Database, Rating
 from .update import update_all
 from .vision import Scanner, strip_rect
 
-LOCK = Path("assets") / "mayhem-tiers.lock"
+LOCK = Path("assets") / "mayhem-augs.lock"
 ICON = Path(__file__).parents[1] / "assets" / "icon.ico"
 MODE = "KIWI"                                   # Live Client name of ARAM: Mayhem
 UNRATED = Rating("?", 0, 0, 0)
-SOURCE_URL = "https://arammeta.com/en/?ref=mayhem-tiers"
+SOURCE_URL = "https://arammeta.com/en/?ref=mayhem-augs"
 
 
 def scan_interval(level: int, cards_visible: bool) -> float:
@@ -173,7 +173,7 @@ class App:
         self.drawn = self.painted = None
         self.root = root = tk.Tk()
         root.withdraw()
-        root.title(f"Mayhem Tiers {__version__}")
+        root.title(f"Mayhem Augs {__version__}")
         root.iconbitmap(default=str(ICON))
         root.resizable(False, False)
         self.view = tk.Label(root, bd=0, highlightthickness=0, bg=paint.WHITE)
@@ -270,7 +270,7 @@ class App:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="MayhemTiers")
+    parser = argparse.ArgumentParser(prog="MayhemAugs")
     parser.add_argument("--window-title", default=win.GAME_TITLE, help="development: window to watch")
     parser.add_argument("--champion", help="development: skip the Live Client API and use this champion")
     args = parser.parse_args()

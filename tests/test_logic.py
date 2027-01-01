@@ -78,6 +78,13 @@ def test_failures_are_told_in_plain_words(tmp_path, monkeypatch):
     assert update.update_all(Database(tmp_path / "t.db")) == ["There is no internet connection."]
 
 
+def test_settings_survive_the_new_name(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    Database(tmp_path / "MayhemTiers" / "data.db").set_meta(hidden=1)
+    assert Database().meta("hidden") == "1" and not (tmp_path / "MayhemTiers").exists()
+    assert Database().meta("hidden") == "1"
+
+
 def test_small_samples_are_unrated():
     assert update.ratings_from_stats({"1": {"kGold": entries(20, games=5)}}) == []
 

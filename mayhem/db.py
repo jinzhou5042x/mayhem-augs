@@ -31,7 +31,11 @@ CREATE TABLE IF NOT EXISTS places(champion INTEGER, augment INTEGER, tier TEXT N
 
 
 def default_path() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MayhemTiers" / "data.db"
+    home = Path(os.environ.get("LOCALAPPDATA", Path.home()))
+    folder, earlier = home / "MayhemAugs", home / "MayhemTiers"     # the app's name up to 1.5.0
+    if earlier.exists() and not folder.exists():
+        earlier.rename(folder)
+    return folder / "data.db"
 
 
 class Database:

@@ -61,6 +61,7 @@ def only_copy(name: str) -> bool:
     """False when this app already runs; the running copy is then asked to come forward."""
     global _wake
     kernel32.CreateEventW.restype = wintypes.HANDLE
+    # The name up to 1.5.0 stays here, so that this version and an earlier one never run side by side.
     _wake = kernel32.CreateEventW(None, False, False, f"MayhemTiers {name}")
     if ctypes.get_last_error() != 183:                          # ERROR_ALREADY_EXISTS
         return True

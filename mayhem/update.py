@@ -36,7 +36,7 @@ CUTS = ((0.05, "SSS"), (0.12, "SS"), (0.22, "S"), (0.36, "A"), (0.52, "B"), (0.6
 
 def fetch(url: str, headers: dict | None = None):
     req = urllib.request.Request(url, headers={
-        "User-Agent": "MayhemTiers/1.0", "Accept-Encoding": "gzip", **(headers or {})})
+        "User-Agent": "MayhemAugs/1.0", "Accept-Encoding": "gzip", **(headers or {})})
     with urllib.request.urlopen(req, timeout=30) as res:
         body = res.read()
         if res.headers.get("Content-Encoding") == "gzip":
