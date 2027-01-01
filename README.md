@@ -1,131 +1,72 @@
-<img src="assets/logo.png" width="160" alt="Mayhem Tiers logo: three augment cards rated D, SSS and A above the word ARAM">
+<img src="assets/logo.png" width="120" alt="Mayhem Tiers logo with three cards rated D, SSS and A above the word ARAM">
 
 # Mayhem Tiers
 
-**Two augments look equally good. Which one is better on *your* champion?**
+Mayhem Tiers puts a rating on every augment card you are offered in League of Legends ARAM: Mayhem, so you can tell two good looking augments apart before the timer runs out.
 
-A small Windows 11 overlay for **League of Legends ARAM: Mayhem** (English client). When augment cards appear, it shows a tier from **SSS to F**, the exact rank, and whether the augment suits your champion better than most, above each card. It detects your champion by itself, follows rerolls and disappears once you pick.
+![Four augment cards, each with its rating for Nasus on the top edge, from SSS for Bouncing Bees to D for Titan's Resolve](assets/game.jpg)
 
-## Download
+The letter goes from **SSS** to **F**. The number is the exact place among all augments of that rarity on your champion. **Better on** or **Worse on** appears when an augment works out clearly differently on your champion than on most others. That is already part of the rating, so you never have to add it up yourself.
 
-**[Download MayhemTiers.exe](https://github.com/jinzhou5042x/League-augments-recommendation/releases/latest/download/MayhemTiers.exe)** (about 55 MB, one file, nothing to install)
+If two numbers are close, treat the augments as equal and take the one that fits your build.
 
-All versions, with SHA-256 checksums, are on the [Releases page](https://github.com/jinzhou5042x/League-augments-recommendation/releases).
+## Get it
 
-- **Requires** 64-bit Windows 11 and the English League client.
-- **SmartScreen** may warn on first run because the exe is not code-signed: choose **More info → Run anyway**, or [build it yourself](#build-from-source).
-- **To update**, close the app and replace the exe. Ratings update on their own.
-- **To uninstall**, delete the exe and the folder `%LOCALAPPDATA%\MayhemTiers`.
+**[Download MayhemTiers.exe](https://github.com/jinzhou5042x/League-augments-recommendation/releases/latest/download/MayhemTiers.exe)** and open it. There is nothing to install. It needs 64-bit Windows 11 and the English League client.
 
-Read [Account safety and Riot policy](#account-safety-and-riot-policy) before using it.
+Windows may warn you the first time because the file is not signed. Choose **More info**, then **Run anyway**, or [build it yourself](#build-it-yourself).
 
-## Use it
+League has to run in Borderless mode, which you find in the game under **Esc**, **Video**, **Window Mode**. Mayhem Tiers reminds you if it does not.
 
-1. In a game: **Esc → Video → Window Mode → Borderless**. Overlays cannot draw over exclusive fullscreen.
-2. Run `MayhemTiers.exe`. The first start downloads the icon catalogue and ratings (a few seconds).
-3. Play. The status window shows `Playing <champion>, level <n>` once it has recognised you. Close that window to quit.
+![The Mayhem Tiers window while it waits for a game](assets/window.png)
 
-| Badge | Meaning |
-| --- | --- |
-| **SSS** pink, **SS** red, **S** orange | Top 5%, next 7%, next 10% |
-| **A** amber, **B** yellow, **C** green | Next 14%, next 16%, next 16% |
-| **D** blue, **E** grey, **F** dark grey | Next 14%, next 11%, last 7% |
-| **#8** | Exact rank among your champion's augments of that rarity; #1 is best |
-| **▲** / **▼** | Does clearly better / worse on your champion than on a typical champion |
-| **?** | Recognised, but there is no data for it on your champion |
-| no badge | Not recognised with confidence, or not an augment (Stat Anvil shards, for example) |
+Leave the window open and play. It finds your champion by itself, follows rerolls and gets out of the way once you pick. Close the window to quit.
 
-### Two similar cards?
+To update, close it and replace the file. To remove it, delete the file and the folder `%LOCALAPPDATA%\MayhemTiers`.
 
-1. Compare the **#** numbers. They separate two cards with the same letter.
-2. If the numbers are close, treat the cards as equal and prefer the one with **▲**, or the one that fits your build. Neighbouring ranks are often within the noise of the data.
+## Is it safe for my account?
 
-The arrow and the rank answer different questions. An augment can be strong on everyone (**S**, no arrow), or middling overall yet unusually good on you (**B ▲**). The rank already includes that effect, so a **B ▲** is still a B.
+No tool from outside Riot can promise that. This one is not registered with, reviewed or approved by Riot, and you use it at your own risk.
 
-### What a tier means
+It asks [Riot's own interface for running games](https://developer.riotgames.com/docs/lol) which mode you are in, and for your champion and level. It takes a picture of the strip where the cards appear, only while an ARAM: Mayhem game is in front, and never saves or sends it. The ratings are drawn in a separate window that your mouse passes through.
 
-A tier ranks augments by **win rate on your champion**, compared with others of the same rarity. Augments with fewer than 200 recorded games on that champion show **?**. Win rate is correlation, not proof: it does not know your build or team.
+It does not open the game process, read its memory or files, change anything in it, press keys, or show you anything about your opponents.
 
-Riot prohibits *displaying* augment win rates in any app or overlay. The app never shows or stores the numbers, only the letter, rank and arrow, but ratings derived from win rate are a grey area that Riot's policy does not address. Ranking by pick rate would be the more cautious choice.
+Riot does not allow apps to show augment win rates or to decide for the player. Mayhem Tiers never shows or keeps a win rate and never tells you what to pick, but its ratings are derived from win rates, and Riot's rules do not say whether that is fine.
 
-## Account safety and Riot policy
+## Where the ratings come from
 
-What the app does:
+Win rates come from [AramMeta](https://arammeta.com/en/?ref=mayhem-tiers) under its [terms of use](https://github.com/Lanternko/arammeta#data-use-terms). Augment names and icons come from [CommunityDragon](https://www.communitydragon.org/). Your copy downloads both on its first start and looks for newer ratings every three days when you open it.
 
-- Asks Riot's documented [Live Client Data API](https://developer.riotgames.com/docs/lol) (`127.0.0.1:2999`) for the game mode and your own champion and level. Other players' entries are discarded.
-- Takes an ordinary screen capture of one strip across the cards, only while an ARAM: Mayhem game is the foreground window (see [Schedule](#schedule)). Images stay in memory and are never saved or sent.
-- Draws its own separate, click-through window.
+Augments are ranked by win rate against others of the same rarity on the same champion. The top 5% are SSS, and the next steps end at 12% (SS), 22% (S), 36% (A), 52% (B), 68% (C), 82% (D) and 93% (E). With fewer than 200 games on your champion an augment shows **No rating**. A win rate does not know your build or your team.
 
-What it never does: open the game process, read its memory, inject, hook, send input, use the League Client (LCU) API, read game files, or show enemy information.
+## When a card has no rating card
 
-Things to know:
+Nothing is shown when the app is not sure which augment it sees, or when the card is not an augment, such as a Stat Anvil shard. Offers after level 12 can take up to three seconds. The English text recognition of Windows is needed for augments that share an icon.
 
-- **No third-party tool can promise zero risk.** Riot does not approve screen-reading overlays in general, and its policy does not mention tiers or ranks; it bans augment *win rates* and apps that *dictate* decisions. This app shows a tier on every card and never tells you which to pick.
-- **This project is not registered with, reviewed or approved by Riot.** Riot's policy asks products that serve players to [register](https://developer.riotgames.com/). Use it at your own risk.
+It was tested on screenshots from 1024x768 to 3440x1440. Other HUD sizes, and four cards on narrow screens, are untested.
 
-## Data
+## Build it yourself
 
-| Data | Source | Updated |
-| --- | --- | --- |
-| Augment names, icons, Mayhem pool, champions | [CommunityDragon](https://www.communitydragon.org/) (extracted Riot game files) | Checked at start; downloaded when the patch changes |
-| Augment win rate per champion (reduced to tier, rank and arrow) | [Data: AramMeta](https://arammeta.com/en/?ref=mayhem-tiers), under its [data-use terms](https://github.com/Lanternko/arammeta#data-use-terms) | One conditional request every 3 days, or soon after a patch |
-
-- AramMeta's numbers are a sample of games, not Riot's full population, and its JSON is not a guaranteed-stable API. If a download fails or looks incomplete, the previous data stays in use and the status window says so.
-- Its terms forbid republishing the raw tables, so neither this repository nor the exe contains ratings. Each user's copy downloads them.
-- Everything lives in `%LOCALAPPDATA%\MayhemTiers\data.db` (SQLite). Delete it to start fresh. Nothing else is kept: the exe unpacks to a temporary folder that it removes on exit, and a folder left by a crash is removed at the next start.
-
-## How recognition works
-
-1. **Find the cards** by their bright frame and dark panel, in the 3- and 4-card layouts.
-2. **pHash the icon** (OpenCV DCT, 255 bits) and list every augment with matching art.
-3. **Confirm with the title**, read by Windows' built-in offline OCR. This is necessary: Riot reuses identical art for different augments and for Stat Anvils, and some augments show your champion's spell icon instead.
-
-If the two disagree, no badge is shown. Cards are only re-read when their pixels change. A reroll or hover effect can hide a card for a moment, so a badge is held briefly instead of flickering.
-
-### Schedule
-
-Augments are offered at fixed levels, so the app looks often only around them:
-
-| Your level | Screen checked every |
-| --- | --- |
-| 1 to 3 | 200 ms |
-| 4 to 5 | 3 s |
-| 6 to 7 | 200 ms |
-| 8 to 9 | 3 s |
-| 10 to 11 | 200 ms |
-| 12 and up | 3 s |
-| any, while cards are on screen | 200 ms |
-
-## Limits
-
-- Tested on real screenshots from 1024x768 to 3440x1440. Other HUD scales, and a 4-card offer on narrow (5:4, 4:3) screens, are untested.
-- Offers after level 12 can take up to 3 s to get a badge.
-- English client only. Needs Windows' English OCR (included with English Windows). Without it, only augments with unique art are rated.
-- If a patch moves the cards, adjust the numbers at the top of `mayhem/vision.py`.
-
-## Build from source
-
-Python 3.12, 64-bit:
+With 64-bit Python 3.12
 
 ```powershell
-.\build.ps1                                  # creates .venv and dist\MayhemTiers.exe
-.venv\Scripts\python.exe main.py             # run without building
-.venv\Scripts\python.exe -m pytest           # downloads test screenshots on first run
+.\build.ps1                            # creates .venv and dist\MayhemTiers.exe
+.venv\Scripts\python.exe main.py       # runs it without building
+.venv\Scripts\python.exe -m pytest     # fetches test screenshots the first time
 ```
 
-| File | Role |
+| File | What it does |
 | --- | --- |
-| `mayhem/vision.py` | Card detection, pHash, matching |
-| `mayhem/ocr.py` | Windows OCR |
-| `mayhem/live.py` | Live Client Data API |
-| `mayhem/update.py`, `db.py` | Downloads, tiers, SQLite |
-| `mayhem/win.py`, `app.py` | Window lookup, overlay, UI, scan schedule |
-| `assets/make_icon.py` | Draws the icon and logo (`uv run assets/make_icon.py`) |
+| `mayhem/vision.py`, `ocr.py` | Finds the cards, compares the icons and confirms with the title |
+| `mayhem/live.py` | Asks the running game for champion and level |
+| `mayhem/update.py`, `db.py` | Downloads, ranks and stores the ratings |
+| `mayhem/paint.py` | Draws the rating cards and the window |
+| `mayhem/app.py`, `win.py` | Window, overlay and timing |
+| `assets/make_icon.py` | Draws the logo with `uv run assets/make_icon.py` |
 
-Test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT) and are downloaded, not included here.
+Cards are offered at fixed levels, so the screen is checked five times a second up to level 3, at levels 6, 7, 10 and 11, and while cards are visible. At other times it is checked every three seconds. If a patch moves the cards, change the numbers at the top of `mayhem/vision.py` and `mayhem/paint.py`.
 
-The logo is original artwork, lettered in [Lilita One](https://fonts.google.com/specimen/Lilita+One) (SIL Open Font License).
-
----
+The screenshot above and the test screenshots come from [Reroll](https://github.com/spkesDE/Reroll) (MIT). The lettering is [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Fredoka](https://fonts.google.com/specimen/Fredoka), both under the SIL Open Font License.
 
 Mayhem Tiers isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

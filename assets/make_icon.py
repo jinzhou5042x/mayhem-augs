@@ -5,18 +5,16 @@
 """Draws assets/icon.ico and logo.png: three rated augment cards over the word ARAM.
 
 Run with `uv run assets/make_icon.py`. Original artwork: no Riot Games assets are used.
-The lettering is Lilita One (SIL Open Font License), downloaded when the script runs.
+The lettering is Lilita One (SIL Open Font License).
 """
 import io
 import struct
-import urllib.request
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from shapely import affinity
 from shapely.geometry import Polygon, box
 
-FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf"
 SIZES = (16, 24, 32, 48, 64, 128, 256)
 N = 2048                                        # drawn large, then shrunk for smooth edges
 U = N / 100                                     # all coordinates are percentages of the icon
@@ -94,7 +92,7 @@ def png(img) -> bytes:
 
 
 def main():
-    font_file = urllib.request.urlopen(FONT_URL, timeout=30).read()
+    font_file = (Path(__file__).parent / "fonts" / "LilitaOne.ttf").read_bytes()
     images = [png(draw(s, font_file)) for s in SIZES]
     offset = 6 + 16 * len(images)
     head = struct.pack("<HHH", 0, 1, len(images))

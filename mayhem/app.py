@@ -1,4 +1,4 @@
-"""Status window, overlay and the two background loops."""
+"""The window, the badges over the game and the two background loops."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,9 @@ import mss
 import mss.exception
 import numpy as np
 
-from . import __version__, live, ocr, win
+from PIL import ImageTk
+
+from . import __version__, live, ocr, paint, win
 from .db import Database, Rating
 from .update import update_all
 from .vision import Scanner, strip_rect
@@ -23,12 +25,7 @@ from .vision import Scanner, strip_rect
 LOCK = Path("assets") / "mayhem-tiers.lock"
 ICON = Path(__file__).parents[1] / "assets" / "icon.ico"
 MODE = "KIWI"                                   # Live Client name of ARAM: Mayhem
-FITS = {1: ("▲", "#7ddc6b"), -1: ("▼", "#ff7a3d")}   # suits this champion better / worse than most
-UNRATED = Rating("?", 0, 0)
-COLORS = {"SSS": "#ff4fd8", "SS": "#ff3b4a", "S": "#ff7a3d", "A": "#ffb13d", "B": "#ffe34d", "C": "#7ddc6b",
-          "D": "#4dabf7", "E": "#9aa3ad", "F": "#6f7882"}
-KEY = "#010203"                                 # transparent colour
-BADGE_TOP, BADGE_H, BADGE_W = 136, 50, 140       # 1080p units, above the cards (top edge 193)
+UNRATED = Rating("?", 0, 0, 0)
 SOURCE_URL = "https://arammeta.com/en/?ref=mayhem-tiers"
 
 
@@ -57,8 +54,13 @@ class Engine:
 
     def __init__(self, db: Database, title: str, champion: str | None):
         self.db, self.title, self.fixed = db, title, champion
-        self.status = "Starting…"
-        self.data_note = ""
+        self.state = ("Waiting for a game", "")     # title, and what to do about it
+        self.busy = False                       # an update is running
+        self.progress: float | None = None      # share of the first download, while it runs
+        self.errors: list[str] = []
+        self.checked = 0.0                      # when an update asked for by the user succeeded
+        self.date = self._date()
+        self.reads_titles = True
         self.cards: tuple = ()                  # ((screen x, Rating), ...)
         self.window = None
         self.champion: tuple[int, str] | None = None
@@ -72,49 +74,66 @@ class Engine:
         for job in (self._scan_loop, self._live_loop, self.update):
             threading.Thread(target=job, daemon=True).start()
 
+    def _date(self) -> str:
+        """Day of the ratings in use, such as "31 Dec 2026"."""
+        return (self.db.meta("ratings_date") or "")[5:16].lstrip("0")
+
+    def message(self) -> tuple[str, str]:
+        """What the window says: the game first, then whatever needs the user."""
+        title, note = self.state
+        if self.busy and not self.date:
+            return "Getting the ratings", note
+        if self.errors and not note:
+            return title if self.date else "No ratings yet", "\n".join(["The update failed."] * bool(self.date) + self.errors)
+        if not self.reads_titles and not note:
+            return title, "Some augments stay unrated. To rate them all,\nadd English in Windows language settings."
+        return title, note
+
     def update(self, force=False):
         if not self.updating.acquire(blocking=False):
             return
+        self.busy = True
         try:
-            errors = update_all(self.db, lambda m: setattr(self, "data_note", m), force)
+            self.errors = []
+            self.errors = update_all(self.db, lambda share: setattr(self, "progress", share), force)
             self.matcher = self.db.matcher()
             if self.champion:
                 self.ratings = self.db.ratings(self.champion[0])
-            date = (self.db.meta("ratings_date") or "")[5:16]
-            note = f"Ratings from {date}" if date else "No ratings downloaded yet"
-            self.data_note = note + (f"  (update failed: {'; '.join(errors)[:90]})" if errors else "")
+            self.date = self._date()
+            if force and not self.errors:
+                self.checked = time.time()
         finally:
+            self.progress, self.busy = None, False
             self.updating.release()
 
     def _live_loop(self):
-        while not self.stop.wait(0 if self.status == "Starting…" else 2):
-            self.status = self._poll()
+        while True:
+            self.state = self._poll()
+            if self.stop.wait(2):
+                return
 
-    def _poll(self) -> str:
+    def _poll(self) -> tuple[str, str]:
         window = win.game_window(self.title)
         if window is None:
             self.champion, self.level = None, 0
-            return "Waiting for a game"
+            return "Waiting for a game", ""
         mode, alias, self.level = (MODE, self.fixed, 0) if self.fixed else (live.current() or (None, None, 0))
-        if mode is None:
-            self.champion = None
-            return "Game loading"
-        if mode != MODE:
-            self.champion = None
-            return "Not an ARAM: Mayhem game. Idle"
-        found = self.db.champion(alias) if alias else None
+        found = self.db.champion(alias) if alias and mode == MODE else None
         if found is None:
             self.champion = None
-            return "Champion not recognised yet"
+            return ("Only for ARAM: Mayhem" if mode not in (None, MODE) else "The game is loading"), ""
         if found != self.champion:
             self.ratings = self.db.ratings(found[0])
             self.champion = found
         if win.exclusive_fullscreen():
-            return f"{found[1]}: switch League to Borderless to see ratings"
-        return f"Playing {found[1]}" + (f", level {self.level}" if self.level else "") + ("" if self.ratings else " (no ratings)")
+            return "Switch to Borderless", "In League press Esc, open Video\nand set Window Mode to Borderless."
+        if self.date and not self.ratings:
+            return found[1], f"Too few games with {found[1]} to rate augments."
+        return found[1], ""
 
     def _scan_loop(self):
         reader = ocr.create_reader()
+        self.reads_titles = reader is not None
         scanner = None
         with mss.MSS() as screen:
             while not self.stop.is_set():
@@ -145,89 +164,106 @@ class Engine:
 
 
 class App:
+    """The window. Everything in it is one picture with three places that react."""
+
     def __init__(self, engine: Engine):
-        self.engine = engine
+        self.engine, self.db = engine, engine.db
+        self.hidden = self.db.meta("hidden") == "1"
+        self.ring = None                        # control reached with Tab
+        self.drawn = self.painted = None
         self.root = root = tk.Tk()
-        root.title("Mayhem Tiers")
+        root.withdraw()
+        root.title(f"Mayhem Tiers {__version__}")
         root.iconbitmap(default=str(ICON))
         root.resizable(False, False)
-        root.configure(bg="#10181d", padx=16, pady=12)
-        self.enabled = tk.BooleanVar(value=True)
-        self.status, self.note = tk.StringVar(), tk.StringVar()
-        label = dict(bg="#10181d", fg="#e8e6e3", anchor="w", font=("Segoe UI", 10))
-        small = {**label, "fg": "#9aa3ad", "font": ("Segoe UI", 9)}
-        tk.Label(root, textvariable=self.status, width=46, **{**label, "font": ("Segoe UI Semibold", 12)}).pack(fill="x")
-        tk.Label(root, textvariable=self.note, wraplength=380, justify="left", **small).pack(fill="x", pady=(2, 8))
-        row = tk.Frame(root, bg="#10181d")
-        row.pack(fill="x")
-        tk.Checkbutton(row, text="Show overlay", variable=self.enabled, selectcolor="#10181d",
-                       activebackground="#10181d", activeforeground="#e8e6e3", **label).pack(side="left")
-        tk.Button(row, text="Check for updates", relief="flat", bg="#25333b", fg="#e8e6e3", padx=10,
-                  command=lambda: threading.Thread(target=engine.update, args=(True,), daemon=True).start()
-                  ).pack(side="right")
-        link = tk.Label(root, text="Data: AramMeta", cursor="hand2", **{**small, "fg": "#4dabf7"})
-        link.pack(fill="x", pady=(8, 0))
-        link.bind("<Button-1>", lambda e: webbrowser.open(SOURCE_URL))
-        tk.Label(root, wraplength=380, justify="left", text=(
-            "Tiers rank augments by win rate on your champion, compared with others of the same rarity. "
-            "# is the exact rank. ▲ suits your champion better than most champions, ▼ worse.\n"
-            f"v{__version__}. Not endorsed by or affiliated with Riot Games."), **small).pack(fill="x")
-
-        self.overlay = top = tk.Toplevel(root, bg=KEY)
-        top.withdraw()
-        top.overrideredirect(True)
-        top.attributes("-topmost", True, "-transparentcolor", KEY)
-        self.canvas = tk.Canvas(top, bg=KEY, highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True)
-        top.update_idletasks()
-        win.make_click_through(top)
-        self.drawn = None
+        self.view = tk.Label(root, bd=0, highlightthickness=0, bg=paint.BLUE)
+        self.view.pack()
+        self.controls = ((paint.SHOW, self.toggle), (paint.UPDATE, self.update),
+                         (paint.SOURCE, lambda: webbrowser.open(SOURCE_URL)))
+        self.view.bind("<Button-1>", self.click)
+        self.view.bind("<Motion>", lambda e: self.view.configure(cursor="hand2" if self.at(e) is not None else ""))
+        root.bind("<Tab>", lambda e: self.move(1))
+        root.bind("<Shift-Tab>", lambda e: self.move(-1))
+        for key in ("<space>", "<Return>"):
+            root.bind(key, lambda e: self.ring is not None and self.press(self.ring))
         root.protocol("WM_DELETE_WINDOW", self.close)
+        root.update_idletasks()
+        place = [int(n) for n in (self.db.meta("window") or "").split(",") if n]
+        if len(place) == 2 and win.on_a_screen(place[0] + 60, place[1] + 20):
+            root.geometry(f"+{place[0]}+{place[1]}")
+        self.overlay = win.Overlay()
         self.tick()
+        win.colour_title_bar(root, paint.BLUE, paint.WHITE)
+        root.deiconify()
+
+    def at(self, event) -> int | None:
+        x, y = event.x / self.scale, event.y / self.scale
+        return next((i for i, ((x0, y0, x1, y1), _) in enumerate(self.controls) if x0 <= x <= x1 and y0 <= y <= y1), None)
+
+    def click(self, event):
+        self.ring = None
+        if (found := self.at(event)) is not None:
+            self.press(found)
+
+    def press(self, control: int):
+        self.controls[control][1]()
+        self.paint()
+
+    def move(self, step: int):
+        self.ring = (0 if step > 0 else 2) if self.ring is None else (self.ring + step) % 3
+        self.paint()
+        return "break"
+
+    def toggle(self):
+        self.hidden = not self.hidden
+        self.db.set_meta(hidden=int(self.hidden))
+        self.show_badges()
+
+    def update(self):
+        if not self.engine.busy:
+            self.engine.busy = True
+            threading.Thread(target=self.engine.update, args=(True,), daemon=True).start()
 
     def close(self):
         self.engine.stop.set()
+        if self.root.state() == "normal":
+            self.db.set_meta(window=f"{self.root.winfo_x()},{self.root.winfo_y()}")
         self.root.destroy()
 
     def tick(self):
-        e = self.engine
-        self.status.set(e.status)
-        self.note.set(e.data_note)
-        want = (e.window, e.cards) if e.cards and self.enabled.get() else None
-        if want != self.drawn:
-            self.drawn = want
-            self.draw(want)
+        if win.asked_forward():
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+        self.show_badges()
+        self.paint()
         self.root.after(50, self.tick)
 
-    def draw(self, want):
-        if want is None:
-            self.overlay.withdraw()
+    def paint(self):
+        e = self.engine
+        title, note = e.message()
+        faces = 0 if self.hidden else 9 if e.date else int((e.progress or 0) * 9)
+        update = "Updating" if e.busy else "Try again" if e.errors else "Up to date" if time.time() < e.checked + 3 else "Update"
+        source = "Ratings by AramMeta" + (f", {e.date}" if e.date else "")
+        self.scale = win.scale(self.root)
+        want = (self.scale, title, note, faces, "Show in game" if self.hidden else "Hide in game", update, source, self.ring)
+        if want != self.painted:
+            self.painted = want
+            self.picture = ImageTk.PhotoImage(paint.window(*want))
+            self.view.configure(image=self.picture)
+
+    def show_badges(self):
+        e = self.engine
+        want = (e.window, e.cards, e.champion) if e.cards and e.champion and not self.hidden else None
+        if want == self.drawn:
             return
-        (x, y, w, h), cards = want
-        s = h / 1080
-        c, bw, bh = self.canvas, BADGE_W * s, BADGE_H * s
-        c.delete("all")
-        self.overlay.geometry(f"{w}x{int(bh) + 2}+{x}+{y + int(BADGE_TOP * s)}")
-        for cx, rating in cards:
-            left, tier = cx - x - bw / 2, rating.tier
-            c.create_rectangle(left, 1, left + bw, bh, fill="#10181d", outline=COLORS.get(tier, "#9aa3ad"),
-                               width=max(2, round(3 * s)))
-            c.create_text(left + (bw * 0.34 if rating.rank else bw / 2), bh / 2, text=tier,
-                          fill=COLORS.get(tier, "#9aa3ad"), font=("Segoe UI", -int(34 * s), "bold"))
-            if rating.rank:
-                c.create_text(left + bw * 0.81, bh * (0.72 if rating.fit else 0.5), text=f"#{rating.rank}",
-                              fill="#e8e6e3", font=("Segoe UI", -max(10, int(18 * s)), "bold"))
-            if rating.fit:
-                arrow, colour = FITS[rating.fit]
-                c.create_text(left + bw * 0.81, bh * 0.28, text=arrow, fill=colour,
-                              font=("Segoe UI", -max(10, int(18 * s)), "bold"))
-        right = max(cx for cx, _ in cards) - x + bw / 2 + 8 * s
-        size = max(10, int(12 * s))
-        c.create_rectangle(right, bh - size * 1.7, right + size * 8.2, bh, fill="#10181d", outline="")
-        c.create_text(right + size * 0.5, bh - size * 0.85, text="Data: AramMeta", anchor="w", fill="#c9ced3",
-                      font=("Segoe UI", -size))
-        self.overlay.deiconify()
-        self.overlay.attributes("-topmost", True)
+        self.drawn = want
+        if want is None:
+            self.overlay.hide()
+            return
+        (x, y, w, h), cards, champion = want
+        image, top = paint.badges(w, h, champion[1], [(cx - x, rating) for cx, rating in cards])
+        self.overlay.show(image, x, y + top)
 
 
 def main():
@@ -236,6 +272,8 @@ def main():
     parser.add_argument("--champion", help="development: skip the Live Client API and use this champion")
     args = parser.parse_args()
     win.set_dpi_aware()
+    if not win.only_copy(args.window_title):
+        return
     if getattr(sys, "frozen", False):
         held = open(Path(sys._MEIPASS) / LOCK)  # kept open until exit
         threading.Thread(target=remove_stale_unpacks, daemon=True,

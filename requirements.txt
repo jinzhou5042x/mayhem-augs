@@ -1,6 +1,7 @@
 numpy==2.6.0
 opencv-python-headless==5.1.0.95
 mss==10.2.0
+pillow==13.0.0
 winrt-runtime==4.2.1
 winrt-Windows.Foundation==4!10.0.28000.3231
 winrt-Windows.Foundation.Collections==4!10.0.28000.3231

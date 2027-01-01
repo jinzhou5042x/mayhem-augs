@@ -28,7 +28,7 @@ MIN_GAMES = 1000                    # per champion and rarity, before any tier i
 MIN_AUGMENT_GAMES = 200             # fewer than this and the augment itself stays unrated
 FIT_MARGIN = 0.015                  # smallest difference that counts as a better or worse fit
 FIT_CHAMPIONS = 20                  # champions needed before "typical" means anything
-BASIS = "win rate, rank and fit"    # stored with the ratings; a change forces a fresh download
+BASIS = "win rate, rank of total, fit"    # stored with the ratings; a change forces a fresh download
 # Cumulative share of the champion's augments of one rarity, best win rate first.
 CUTS = ((0.05, "SSS"), (0.12, "SS"), (0.22, "S"), (0.36, "A"), (0.52, "B"), (0.68, "C"), (0.82, "D"),
         (0.93, "E"), (1.01, "F"))
@@ -75,15 +75,15 @@ def ratings_from_stats(stats: dict) -> list[tuple[int, int, Rating]]:
                             key=lambda e: (e["wr"], e["g"]), reverse=True)
             for i, e in enumerate(ranked):
                 tier = next(t for cut, t in CUTS if (i + 0.5) / len(ranked) < cut)
-                rows.append((champion, e["id"], Rating(tier, i + 1, fit(e))))
+                rows.append((champion, e["id"], Rating(tier, i + 1, fit(e), len(ranked))))
     return rows
 
 
-def update_catalog(db: Database, log) -> None:
+def update_catalog(db: Database, progress) -> None:
     version = json.loads(fetch(CDRAGON + "content-metadata.json")[0])["version"]
     if db.meta("catalog_version") == version:
         return
-    log("Downloading augment icons…")
+    progress(0.0)
     v1 = ASSETS + "v1/"
     by_name = {a["augmentNameId"]: a for a in json.loads(fetch(v1 + "cherry-augments.json")[0])}
     lists = {m["modeName"]: m["augmentList"] for m in json.loads(fetch(v1 + "augment-lists.json")[0])}
@@ -98,15 +98,18 @@ def update_catalog(db: Database, log) -> None:
         return icon_hash(fetch(ASSETS + path.lower().replace("/lol-game-data/assets/", ""))[0])
 
     paths = sorted({a["augmentLargeIconPath"] for a in pool})
+    hashes = {}
     with ThreadPoolExecutor(8) as ex:
-        hashes = dict(zip(paths, ex.map(load, paths)))
+        for path, found in zip(paths, ex.map(load, paths)):
+            hashes[path] = found
+            progress(len(hashes) / len(paths))
     db.replace_catalog(
         champions,
         [(Augment(a["id"], a["nameTRA"].strip(), a["rarity"]), hashes[a["augmentLargeIconPath"]]) for a in pool],
         catalog_version=version)
 
 
-def update_ratings(db: Database, log, force=False) -> None:
+def update_ratings(db: Database, force=False) -> None:
     now = time.time()
     if db.meta("ratings_basis") != BASIS:          # tiers from an older version mean something else
         db.replace_ratings([], ratings_checked=0, ratings_etag="", ratings_date="", ratings_basis=BASIS)
@@ -115,7 +118,6 @@ def update_ratings(db: Database, log, force=False) -> None:
     stale = age > RATINGS_MAX_AGE or (db.meta("ratings_patch") != patch and age > RETRY_AFTER)
     if not (force or stale):
         return
-    log("Checking ratings…")
     etag = db.meta("ratings_etag")
     try:
         body, headers = fetch(RATINGS, {"If-None-Match": etag} if etag else None)
@@ -131,13 +133,23 @@ def update_ratings(db: Database, log, force=False) -> None:
                        ratings_etag=headers.get("ETag") or "", ratings_date=headers.get("Last-Modified") or "")
 
 
-def update_all(db: Database, log=lambda msg: None, force=False) -> list[str]:
-    """Run both updates independently. A failure keeps the previous data and is reported."""
+def reason(site: str, error: Exception) -> str:
+    if isinstance(error, urllib.error.HTTPError):
+        return f"{site} is having trouble (error {error.code})."
+    if isinstance(error, OSError):
+        return f"No connection to {site}."
+    return f"{site} sent data this version cannot read."
+
+
+def update_all(db: Database, progress=lambda share: None, force=False) -> list[str]:
+    """Run both updates independently. A failure keeps the previous data and is reported in plain words."""
     errors = []
-    for name, job in (("icons", lambda: update_catalog(db, log)),
-                      ("ratings", lambda: update_ratings(db, log, force))):
+    for site, job in (("communitydragon.org", lambda: update_catalog(db, progress)),
+                      ("arammeta.com", lambda: update_ratings(db, force))):
         try:
             job()
         except (OSError, ValueError, KeyError, TypeError) as e:
-            errors.append(f"{name}: {e}")
+            errors.append(reason(site, e))
+    if len(errors) == 2 and all(e.startswith("No connection") for e in errors):
+        return ["There is no internet connection."]
     return errors

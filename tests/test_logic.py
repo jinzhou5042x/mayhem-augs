@@ -1,12 +1,13 @@
 import time
+import urllib.error
 
 import numpy as np
 import pytest
 
-from mayhem import live, update
+from mayhem import live, paint, update
 from mayhem.app import LOCK, remove_stale_unpacks, scan_interval
 from mayhem.db import Database, Rating
-from mayhem.vision import Augment, Matcher
+from mayhem.vision import Augment, Matcher, strip_rect
 
 
 def entries(n, games=1000):
@@ -18,16 +19,16 @@ def test_tiers_rank_by_win_rate():
     tiers = {a: r.tier for _, a, r in rows}
     assert [r.rank for *_, r in rows] == list(range(1, 21)) and not any(r.fit for *_, r in rows)
     assert " ".join(tiers[i] for i in range(20)) == "SSS SS S S A A A B B B C C C C D D E E E F"
-    assert 99 not in tiers                          # too few games
+    assert 99 not in tiers and {r.total for *_, r in rows} == {20}      # too few games, so not counted
 
 
 def test_ratings_from_an_older_basis_are_dropped(tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
-    db.replace_ratings([(1, 2, Rating("S", 3, 1))], ratings_etag="old", ratings_checked=9e12)
+    db.replace_ratings([(1, 2, Rating("S", 3, 1, 40))], ratings_etag="old", ratings_checked=9e12)
     sent = []
     monkeypatch.setattr(update, "fetch", lambda url, headers=None: sent.append(headers) or (b"{}", {}))
     with pytest.raises(ValueError):
-        update.update_ratings(db, lambda m: None)
+        update.update_ratings(db)
     assert sent == [None] and db.ratings(1) == {}
 
 
@@ -64,6 +65,19 @@ def test_fit_compares_with_other_champions():
     assert all(r.fit == 0 for *_, r in update.ratings_from_stats({"1": stats(0.05), "2": stats(-0.03)}))
 
 
+def test_badges_stay_out_of_the_captured_strip():
+    for height in (768, 1080, 1440, 2160):
+        image, top = paint.badges(1920, height, "Nunu & Willump", [(900, Rating("SSS", 1, 1, 50))])
+        assert top + image.height <= strip_rect(1920, height)[1]
+
+
+def test_failures_are_told_in_plain_words(tmp_path, monkeypatch):
+    def offline(*args):
+        raise urllib.error.URLError("[Errno 11001] getaddrinfo failed")
+    monkeypatch.setattr(update, "fetch", offline)
+    assert update.update_all(Database(tmp_path / "t.db")) == ["There is no internet connection."]
+
+
 def test_small_samples_are_unrated():
     assert update.ratings_from_stats({"1": {"kGold": entries(20, games=5)}}) == []
 
@@ -95,7 +109,7 @@ def test_identify(matcher, icon, title, want):
 
 def test_failed_update_keeps_old_data(tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
-    db.replace_ratings([(1, 2, Rating("S", 3, 1))], ratings_basis=update.BASIS)
+    db.replace_ratings([(1, 2, Rating("S", 3, 1, 40))], ratings_basis=update.BASIS)
     monkeypatch.setattr(update, "fetch", lambda *a, **k: (b"{}", {}))
     assert len(update.update_all(db, force=True)) == 2
-    assert db.ratings(1) == {2: Rating("S", 3, 1)}
+    assert db.ratings(1) == {2: Rating("S", 3, 1, 40)}

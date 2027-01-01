@@ -17,15 +17,16 @@ class Rating:
     tier: str
     rank: int                           # 1 is best among the champion's augments of that rarity
     fit: int                            # 1 suits this champion better than most, -1 worse, 0 typical
+    total: int                          # how many were ranked
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS champions(id INTEGER PRIMARY KEY, alias TEXT NOT NULL, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS augments(id INTEGER PRIMARY KEY, name TEXT NOT NULL, rarity TEXT NOT NULL, hash BLOB NOT NULL);
-DROP TABLE IF EXISTS ratings;
-CREATE TABLE IF NOT EXISTS scores(champion INTEGER, augment INTEGER, tier TEXT NOT NULL, rank INTEGER NOT NULL,
-  fit INTEGER NOT NULL, PRIMARY KEY(champion, augment)) WITHOUT ROWID;
+DROP TABLE IF EXISTS scores;
+CREATE TABLE IF NOT EXISTS places(champion INTEGER, augment INTEGER, tier TEXT NOT NULL, rank INTEGER NOT NULL,
+  fit INTEGER NOT NULL, total INTEGER NOT NULL, PRIMARY KEY(champion, augment)) WITHOUT ROWID;
 """
 
 
@@ -74,8 +75,8 @@ class Database:
     def replace_ratings(self, rows, **meta) -> None:
         """rows: iterable of (champion id, augment id, Rating)."""
         with closing(self._open()) as con, con:
-            con.execute("DELETE FROM scores")
-            con.executemany("INSERT INTO scores VALUES(?,?,?,?,?)", [(c, a, *astuple(r)) for c, a, r in rows])
+            con.execute("DELETE FROM places")
+            con.executemany("INSERT INTO places VALUES(?,?,?,?,?,?)", [(c, a, *astuple(r)) for c, a, r in rows])
             self._put_meta(con, meta)
 
     def champion(self, key: str) -> tuple[int, str] | None:
@@ -85,7 +86,7 @@ class Database:
         return rows[0] if rows else None
 
     def ratings(self, champion_id: int) -> dict[int, Rating]:
-        rows = self._rows("SELECT augment, tier, rank, fit FROM scores WHERE champion=?", (champion_id,))
+        rows = self._rows("SELECT augment, tier, rank, fit, total FROM places WHERE champion=?", (champion_id,))
         return {r[0]: Rating(*r[1:]) for r in rows}
 
     def matcher(self) -> Matcher | None:
