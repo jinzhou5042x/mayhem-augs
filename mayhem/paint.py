@@ -45,7 +45,7 @@ def reading(size: int):
 
 
 @lru_cache(128)
-def card(tier: str, width: float, height: float, tilt: float) -> Image.Image:
+def card(tier: str, width: float, height: float, tilt: float, letter: bool = True) -> Image.Image:
     w, h = round(width * FINE), round(height * FINE)
     line, pad, r = round(w * 0.05), round(h * 0.3), round(w * 0.16)
     img = Image.new("RGBA", (w + 2 * pad, h + 2 * pad))
@@ -61,7 +61,7 @@ def card(tier: str, width: float, height: float, tilt: float) -> Image.Image:
         y = pad + h * i / len(bands) if i else -img.height
         paint.polygon([(0, y + w * 0.16), (img.width, y - w * 0.16), (img.width, img.height), (0, img.height)], fill=colour)
     img.paste(face, (0, 0), mask)
-    if tier:
+    if tier and letter:
         d.text((pad + w / 2, pad + h / 2), tier, font=lettering(round(h * LETTER[len(tier)])), anchor="mm",
                fill=CREAM if tier == "SSS" else WHITE, stroke_width=round(w * 0.045), stroke_fill=INK)
     img = img.rotate(tilt, Image.Resampling.BICUBIC)

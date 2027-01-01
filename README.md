@@ -63,7 +63,7 @@ With 64-bit Python 3.12
 | `mayhem/update.py`, `db.py` | Downloads, ranks and stores the ratings |
 | `mayhem/paint.py` | Draws the rating cards and the window |
 | `mayhem/app.py`, `win.py` | Window, overlay and timing |
-| `assets/make_icon.py` | Draws the logo with `uv run assets/make_icon.py` |
+| `assets/make_icon.py` | Draws the logo from the same cards |
 
 Cards are offered at fixed levels, so the screen is checked five times a second up to level 3, at levels 6, 7, 10 and 11, and while cards are visible. At other times it is checked every three seconds. If a patch moves the cards, change the numbers at the top of `mayhem/vision.py` and `mayhem/paint.py`.
 
