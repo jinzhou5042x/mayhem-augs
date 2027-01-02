@@ -22,7 +22,7 @@ MAX_DIST = 44                       # of 255 bits; correct icons measure 0-34, u
 # Rerolls and hover effects flash a card for a scan or two, which must not blank the badges.
 HOLD_NONE = 1                       # scans to keep badges when no card is visible (picked, or a flash)
 HOLD_SOME = 7                       # the same while at least one card is still visible
-HOLD_UNREAD = 3                     # scans a changed card keeps its old badge until the new one is read
+HOLD_UNREAD = 3                     # scans an unreadable card keeps the badge it had
 TIE_MARGIN = 12                     # icons this close to the best are treated as the same art
 
 
@@ -118,15 +118,16 @@ class Card:
 
 @dataclass
 class _Slot:
-    icon: np.ndarray
-    title: np.ndarray
-    augment: Augment | None             # what the badge shows
-    read: bool = False                  # the card itself was identified, not held over
-    tries: int = 0
+    augment: Augment | None = None      # what the badge shows
+    unread: int = 0                     # scans in a row that could not identify the card
 
 
 class Scanner:
-    """Turns successive strips into the current list of cards, re-reading only what changed."""
+    """Turns successive strips into the current list of cards.
+
+    Every visible card is read on every scan. Ability augments show the champion's spell instead of
+    their own art, so two of them can look nearly alike and only the title tells them apart.
+    """
 
     def __init__(self, matcher: Matcher, read_title):
         self.matcher = matcher
@@ -167,26 +168,18 @@ class Scanner:
                 return []
 
         if len(self.slots) != count:
-            self.slots = [None] * count
+            self.slots = [_Slot() for _ in range(count)]
         cards = []
         for i, cx in enumerate(centres):
-            old = self.slots[i]
-            if not visible[i]:
-                cards.append(Card(cx, old.augment))
-                continue
-            title = patch(cx, *TITLE)
-            thumb = cv2.resize(title, (140, 32), interpolation=cv2.INTER_AREA).astype(np.int16)
-            icon = phash(patch(cx, -ICON_HALF, ICON_Y - ICON_HALF + 1, ICON_HALF, ICON_Y + ICON_HALF))
-            same = (old is not None and np.abs(old.title - thumb).mean() < 5
-                    and (old.icon != icon).sum() < 50)
-            # An unreadable card is retried a few times (fade-in), then left alone until it changes.
-            if not same or (not old.read and old.tries < 6):
+            slot = self.slots[i]
+            if visible[i]:
                 found = self.matcher.by_icon(gray, cx - ox, ICON_Y * s - oy, ICON_HALF * s, s)
-                text = self.read_title(title) if self.read_title else None
-                augment, tries = self.matcher.identify(found, text), old.tries + 1 if same else 1
-                shown = old.augment if augment is None and old and tries <= HOLD_UNREAD else augment
-                old = self.slots[i] = _Slot(icon, thumb, shown, augment is not None, tries)
-            cards.append(Card(cx, old.augment))
+                text = self.read_title(patch(cx, *TITLE)) if self.read_title else None
+                augment = self.matcher.identify(found, text)
+                slot.unread = 0 if augment else slot.unread + 1
+                if augment or slot.unread > HOLD_UNREAD:
+                    slot.augment = augment
+            cards.append(Card(cx, slot.augment))
         return cards
 
     @staticmethod

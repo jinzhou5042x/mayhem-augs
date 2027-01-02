@@ -44,7 +44,7 @@ Augments are ranked by win rate against others of the same rarity on the same ch
 
 ## When a card has no rating
 
-Nothing is shown when the app is not sure which augment it sees, or when the card is not an augment, such as a Stat Anvil shard. Offers after level 12 can take up to three seconds. The English text recognition of Windows is needed for augments that share an icon.
+Nothing is shown when the app is not sure which augment it sees, or when the card is not an augment, such as a Stat Anvil shard. Offers after level 12 can take up to three seconds. The English text recognition of Windows is needed for augments that share an icon and for those that upgrade one of your abilities.
 
 It was tested in a real game at 2560x1440 and on screenshots from 1024x768 to 3440x1440. Other HUD sizes, and four cards on narrow screens, are untested.
 

@@ -98,16 +98,24 @@ def test_changed_card_that_stays_unknown_loses_its_badge(db, reader):
     assert last == [None] + ZIGGS[1:]
 
 
-def test_unchanged_cards_are_not_reread(db, reader):
-    calls = []
-    scanner = Scanner(db.matcher(), lambda g: calls.append(1) or reader(g))
+def test_ability_card_is_read_after_a_slow_animation_and_a_reroll(db):
+    """Ability cards look alike but for the title, so nothing else may decide whether to read again."""
+    titles = iter(["Overflow", "", "Upgrade Sheen"] * 10 + ["Overflow", "Siphon", "Upgrade Sheen"]
+                  + ["Overflow", "Recoil", "Upgrade Sheen"])
+    scanner = Scanner(db.matcher(), lambda gray: next(titles))
+    frame = strip(load("augments_1920x1080_rerolls.png"))
+    middle = lambda: (a := scanner.scan(*frame)[1].augment) and a.name
+    assert [middle() for _ in range(12)] == [None] * 10 + ["Siphon", "Recoil"]
+
+
+def test_scans_are_fast(db, reader):
+    scanner = Scanner(db.matcher(), reader)
     frame = strip(load("augments_3440x1440_four.png"))
     scanner.scan(*frame)
     began = time.perf_counter()
     for _ in range(20):
         scanner.scan(*frame)
-    assert len(calls) == 4
-    assert (time.perf_counter() - began) / 20 < 0.05
+    assert (time.perf_counter() - began) / 20 < 0.1             # of the 0.2 seconds between scans
 
 
 def test_gameplay_shows_nothing(db, reader):
